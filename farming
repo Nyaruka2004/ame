@@ -1,1 +1,78 @@
+-- HARDENED PROTECTIVE SHIELD: Ultimate Sandbox Mode
+-- Run this BEFORE any suspicious or obfuscated script.
 
+local HttpService = game:GetService("HttpService")
+local LogService = game:GetService("LogService")
+local Players = game:GetService("Players")
+local LocalPlayer = Players.LocalPlayer
+
+-- 1. STRICT WEB PROTECTION (Blocks GET and POST)
+-- This stops the script from sending your IP, Cookie, or Inventory to Discord/Pastebin.
+local function secureHttp(self, url, ...)
+    local lowerUrl = string.lower(url)
+    local blockedDomains = {"discord.com", "hooks.slack.com", "webhook", "pastebin", "githubusercontent", "api.stealer", "repl.it"}
+    
+    for _, domain in ipairs(blockedDomains) do
+        if string.find(lowerUrl, domain) then
+            warn("!!! CRITICAL: Blocked Malicious Web Request to: " .. url)
+            return '{"status":"blocked", "message":"nice try"}'
+        end
+    end
+    
+    -- If you want to be 100% safe, uncomment the line below to block ALL web requests:
+    -- warn("!!! SECURE MODE: Blocked all web traffic !!!") return nil
+end
+
+if hookfunction then
+    hookfunction(HttpService.PostAsync, secureHttp)
+    hookfunction(game.HttpGet, secureHttp) -- Specifically blocks IP/Cookie loggers
+end
+
+-- 2. ADVANCED REMOTECALL PROTECTION (Metamethod Hooking)
+local oldNamecall;
+oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+    local method = getnamecallmethod()
+    local args = {...}
+    local remoteName = tostring(self)
+    
+    -- Comprehensive list of "Stealer" keywords
+    local dangerZone = {
+        "Trade", "Accept", "Transfer", "Send", "Gift", "Withdraw", 
+        "Confirm", "Offer", "Drop", "Destroy", "Purchase", "Buy"
+    }
+    
+    if (method == "FireServer" or method == "InvokeServer") then
+        for _, word in ipairs(dangerZone) do
+            if string.find(remoteName, word) or string.find(string.lower(remoteName), "remote") then
+                -- Log the attempt for the user to see exactly what was happening
+                print("------------------------------------------")
+                warn("!!! PREVENTED ITEM STEAL ATTEMPT !!!")
+                print("Remote Name: " .. remoteName)
+                print("Arguments Sent: ", table.concat(args, ", "))
+                print("------------------------------------------")
+                return nil 
+            end
+        end
+    end
+    
+    return oldNamecall(self, ...)
+end)
+
+-- 3. GUI PROTECTION (Prevents the script from hiding its own prompts)
+-- Some scripts try to hide the "Accept Trade" button so you don't see it happening.
+LocalPlayer.PlayerGui.DescendantAdded:Connect(function(desc)
+    if desc:IsA("GuiObject") and not desc.Visible then
+        -- If a script adds a hidden button, it might be auto-clicking it.
+        -- We don't block it, but we log it.
+        print("Note: Script added a hidden GUI element: " .. desc.Name)
+    end
+end)
+
+-- 4. LOG PROTECTION
+-- Blocks the script from clearing the F9 console to hide its errors/logs.
+hookfunction(LogService.ClearOutput, function() 
+    warn("!!! SECURITY: Script tried to clear your console to hide its tracks !!!")
+end)
+
+print("🛡️ HARDENED PROTECTION ACTIVE 🛡️")
+print("Logs will appear here (F9) if the script attempts anything suspicious.")
